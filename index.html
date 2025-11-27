@@ -115,11 +115,11 @@
             resultArea.classList.add('hidden');
 
             try {
-                // إعداد Gemini
                 const genAI = new GoogleGenerativeAI(apiKey);
-                const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+                
+                // ✅ التعديل هنا: استخدام الاسم الدقيق للموديل لتجنب خطأ 404
+                const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash-001" });
 
-                // تحويل الملف
                 const base64Data = await fileToGenerativePart(selectedFile);
 
                 const prompt = `
@@ -145,8 +145,9 @@
                 displayResults(text);
 
             } catch (error) {
-                alert('حدث خطأ: ' + error.message);
                 console.error(error);
+                // عرض رسالة خطأ واضحة للمستخدم
+                alert('حدث خطأ أثناء الاتصال بـ Gemini:\n' + error.message);
             } finally {
                 loader.classList.add('hidden');
                 btnText.textContent = 'بدء التدقيق المالي';
