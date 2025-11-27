@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مدقق الفواتير المالي 📊</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { font-family: 'Tajawal', sans-serif; }
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #4f46e5;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "@google/generative-ai": "https://esm.run/@google/generative-ai"
+        }
+      }
+    </script>
+</head>
+<body class="bg-gray-50 min-h-screen p-4">
+
+    <div class="max-w-3xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden mt-8 border border-gray-200">
+        <div class="bg-indigo-700 p-8 text-white text-center">
+            <h1 class="text-3xl font-bold mb-2">مدقق الفواتير المالي 🛡️</h1>
+            <p class="text-indigo-200">تدقيق الصور وملفات PDF • كشف الأخطاء الحسابية • مراجعة النسب</p>
+        </div>
+
+        <div class="p-8 space-y-8">
+            
+            <div class="bg-yellow-50 p-4 rounded-lg border border-yellow-200">
+                <label class="block text-gray-700 font-bold mb-2 text-sm">🔑 مفتاح Gemini API (مطلوب للعمل):</label>
+                <input type="password" id="api-key" placeholder="الصق مفتاح API الخاص بك هنا" class="w-full p-2 border border-gray-300 rounded focus:border-indigo-500 focus:outline-none text-left ltr" dir="ltr">
+                <p class="text-xs text-gray-500 mt-1">يتم استخدام المفتاح محلياً في متصفحك ولا يتم حفظه.</p>
+            </div>
+
+            <div>
+                <label class="block text-gray-700 font-bold mb-3">رفع الفاتورة (صورة):</label>
+                <div class="flex items-center justify-center w-full">
+                    <label for="file-upload" class="flex flex-col items-center justify-center w-full h-48 border-2 border-dashed border-indigo-300 rounded-xl cursor-pointer bg-indigo-50 hover:bg-indigo-100 transition group">
+                        <div class="flex flex-col items-center justify-center pt-5 pb-6">
+                            <i data-lucide="cloud-upload" class="w-12 h-12 text-indigo-500 mb-3 group-hover:scale-110 transition"></i>
+                            <p class="mb-2 text-sm text-gray-600"><span class="font-bold text-indigo-600">اضغط للرفع</span> أو اسحب الملف هنا</p>
+                            <p class="text-xs text-gray-500">PNG, JPG, WEBP</p>
+                        </div>
+                        <input id="file-upload" type="file" class="hidden" accept="image/*" />
+                    </label>
+                </div>
+                
+                <div id="file-info" class="hidden mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg flex items-center gap-3">
+                    <i data-lucide="file-text" class="text-blue-600"></i>
+                    <span id="filename" class="font-semibold text-blue-800 text-sm"></span>
+                </div>
+            </div>
+
+            <button onclick="analyzeInvoice()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 rounded-xl shadow-lg transition transform active:scale-95 flex justify-center items-center gap-3">
+                <span id="btn-text" class="text-lg">بدء التدقيق المالي</span>
+                <div id="loader" class="loader hidden"></div>
+            </button>
+
+            <div id="result-area" class="hidden space-y-6">
+                <div id="status-banner" class="p-4 rounded-lg flex items-center gap-3 border"></div>
+                <div class="bg-gray-50 p-6 rounded-xl border border-gray-200 text-gray-800 leading-relaxed whitespace-pre-line" id="result-text"></div>
+                <button onclick="copyResults()" class="w-full border-2 border-gray-300 hover:border-gray-400 text-gray-600 font-bold py-3 rounded-lg transition flex justify-center items-center gap-2">
+                    <i data-lucide="copy"></i>
+                    نسخ التقرير
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <script type="module">
+        import { GoogleGenerativeAI } from "@google/generative-ai";
+
+        lucide.createIcons();
+        const fileInput = document.getElementById('file-upload');
+        const fileInfo = document.getElementById('file-info');
+        let selectedFile = null;
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                selectedFile = e.target.files[0];
+                document.getElementById('filename').textContent = selectedFile.name;
+                fileInfo.classList.remove('hidden');
+            }
+        });
+
+        window.analyzeInvoice = async function() {
+            const apiKey = document.getElementById('api-key').value;
+            if (!apiKey) {
+                alert('الرجاء إدخال مفتاح Gemini API أولاً');
+                return;
+            }
+            if (!selectedFile) {
+                alert('الرجاء اختيار صورة الفاتورة');
+                return;
+            }
+
+            const loader = document.getElementById('loader');
+            const btnText = document.getElementById('btn-text');
+            const resultArea = document.getElementById('result-area');
+
+            loader.classList.remove('hidden');
+            btnText.textContent = 'جاري التحليل...';
+            resultArea.classList.add('hidden');
+
+            try {
+                // إعداد Gemini
+                const genAI = new GoogleGenerativeAI(apiKey);
+                const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+
+                // تحويل الملف
+                const base64Data = await fileToGenerativePart(selectedFile);
+
+                const prompt = `
+                أنت مدقق مالي محترف. حلل الفاتورة المرفقة بدقة:
+                📋 **المطلوب:**
+                1. اسم المتجر والتاريخ
+                2. قائمة المنتجات والأسعار
+                3. المجموع الفرعي
+                4. الضريبة (عادة 15%)
+                5. المجموع النهائي
+                🔍 **التدقيق:**
+                - تحقق من صحة جمع الأسعار
+                - تحقق من حساب الضريبة
+                - تحقق من المجموع النهائي
+                ✅ إذا كانت الحسابات صحيحة: اكتب "✅ الفاتورة سليمة حسابياً"
+                ❌ إذا وجدت أخطاء: اكتب "❌ توجد أخطاء حسابية" واشرح الخطأ بالتفصيل
+                `;
+
+                const result = await model.generateContent([prompt, base64Data]);
+                const response = await result.response;
+                const text = response.text();
+
+                displayResults(text);
+
+            } catch (error) {
+                alert('حدث خطأ: ' + error.message);
+                console.error(error);
+            } finally {
+                loader.classList.add('hidden');
+                btnText.textContent = 'بدء التدقيق المالي';
+            }
+        };
+
+        function displayResults(text) {
+            const resultArea = document.getElementById('result-area');
+            const resultText = document.getElementById('result-text');
+            const statusBanner = document.getElementById('status-banner');
+
+            const cleanText = text.replace(/\*\*/g, '').replace(/###/g, '');
+            resultText.innerHTML = cleanText
+                .replace(/✅/g, '<span class="text-green-600 font-bold">✅</span>')
+                .replace(/❌/g, '<span class="text-red-600 font-bold bg-red-100 px-1 rounded">❌</span>');
+
+            if (text.includes('❌') || text.includes('أخطاء')) {
+                statusBanner.className = "p-4 rounded-lg flex items-center gap-3 border bg-red-50 border-red-200 text-red-800";
+                statusBanner.innerHTML = `⚠️ <strong>تنبيه:</strong> توجد أخطاء حسابية في الفاتورة!`;
+            } else {
+                statusBanner.className = "p-4 rounded-lg flex items-center gap-3 border bg-green-50 border-green-200 text-green-800";
+                statusBanner.innerHTML = `✅ <strong>ممتاز:</strong> الفاتورة سليمة حسابياً.`;
+            }
+            
+            resultArea.classList.remove('hidden');
+            lucide.createIcons();
+            resultArea.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        window.copyResults = function() {
+            const text = document.getElementById('result-text').innerText;
+            navigator.clipboard.writeText(text).then(() => alert('تم النسخ!'));
+        }
+
+        async function fileToGenerativePart(file) {
+            const base64EncodedDataPromise = new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(reader.result.split(',')[1]);
+                reader.readAsDataURL(file);
+            });
+            return {
+                inlineData: { data: await base64EncodedDataPromise, mimeType: file.type },
+            };
+        }
+    </script>
+</body>
+</html>
