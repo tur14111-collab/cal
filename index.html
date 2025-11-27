@@ -117,8 +117,8 @@
             try {
                 const genAI = new GoogleGenerativeAI(apiKey);
                 
-                // ✅ التعديل هنا: استخدام الاسم الدقيق للموديل لتجنب خطأ 404
-                const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash-001" });
+                // ✅ الحل: استخدام اسم النموذج الصحيح
+                const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
 
                 const base64Data = await fileToGenerativePart(selectedFile);
 
@@ -146,7 +146,6 @@
 
             } catch (error) {
                 console.error(error);
-                // عرض رسالة خطأ واضحة للمستخدم
                 alert('حدث خطأ أثناء الاتصال بـ Gemini:\n' + error.message);
             } finally {
                 loader.classList.add('hidden');
